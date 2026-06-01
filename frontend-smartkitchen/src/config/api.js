@@ -1,35 +1,17 @@
 // Normaliza URLs eliminando barra final para evitar dobles // en endpoints.
 const normalize = (url) => url?.replace(/\/$/, '')
 
-const envBaseUrl = normalize(import.meta.env.VITE_API_URL)
-const browserHost = typeof window !== 'undefined' ? window.location.hostname : null
+const DEFAULT_API_URL = 'https://smartkitchen-production-f7b8.up.railway.app'
+const envBaseUrl = normalize(import.meta.env.VITE_API_URL) || DEFAULT_API_URL
 
-const buildHostCandidates = () => {
-	const hosts = [browserHost, '127.0.0.1', 'localhost'].filter(Boolean)
-	return [...new Set(hosts)]
-}
+let preferredBaseUrl = envBaseUrl
 
-const buildDefaultBaseUrls = () => {
-	const hosts = buildHostCandidates()
-	return hosts.flatMap((host) => [`http://${host}:8080`, `http://${host}:8000`])
-}
-
-let preferredBaseUrl = envBaseUrl || null
-
-// Lista de URLs candidatas. Siempre probamos primero la ruta relativa para aprovechar el proxy de Vite.
-export const API_BASE_URLS = [
-	'',
-	...(envBaseUrl ? [envBaseUrl] : []),
-	...buildDefaultBaseUrls(),
-].filter((url, index, urls) => urls.indexOf(url) === index)
+// Lista de URLs candidatas. Se prioriza Railway y se permite override por VITE_API_URL.
+export const API_BASE_URLS = [envBaseUrl]
 
 // Ejecuta una petición contra la URL preferida y, si falla por red, prueba fallback.
 export async function apiRequest(requestFactory) {
-	const baseUrls = [
-		'',
-		...(preferredBaseUrl ? [preferredBaseUrl] : []),
-		...API_BASE_URLS,
-	].filter((url, index, urls) => urls.indexOf(url) === index)
+	const baseUrls = [preferredBaseUrl, ...API_BASE_URLS].filter((url, index, urls) => urls.indexOf(url) === index)
 
 	let lastError
 
